@@ -1,10 +1,11 @@
-# Contiki-NG + COOJA per il fork del corso NSDS, in un ambiente a 32 bit
-# come la VM del corso: il COOJA vecchio del fork fa funzionare i
-# "COOJA mote" (JNI) solo in un processo a 32 bit.
+# 32-bit build and simulation environment for Contiki-NG v4.x-era trees
+# whose COOJA is the old ant-based one. Its "Cooja motes" (native code loaded
+# through JNI) compute memory addresses on 32 bits, so they only work inside
+# a 32-bit JVM: on a 64-bit host they crash.
 FROM --platform=linux/386 i386/ubuntu:18.04
 
-# UID/GID del tuo utente su CachyOS, così i file creati nel container
-# (build, obj_cooja, ...) restano tuoi anche fuori.
+# UID/GID of the host user, so that files created in the container
+# (build output, obj_* folders, ...) stay owned by you on the host.
 ARG UID=1000
 ARG GID=1000
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
@@ -20,14 +21,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ENV JAVA_HOME=/usr/lib/jvm/java-8-openjdk-i386
 
-# Utente "user" come nella VM, con sudo senza password (serve a tunslip6
-# per il border router)
-RUN groupadd -g ${GID} user \
+# Unprivileged "user" with passwordless sudo (tunslip6, used by the
+# border router, needs root).
+# (On macOS the GID is usually 20, which already exists in Ubuntu: reuse it.)
+RUN (getent group ${GID} >/dev/null || groupadd -g ${GID} user) \
     && useradd -m -u ${UID} -g ${GID} -s /bin/bash user \
     && echo 'user ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/user \
     && chmod 0440 /etc/sudoers.d/user
 
-# Scorciatoia: "cooja" avvia il simulatore del fork
+# Shortcut: "cooja" builds and starts the simulator of the mounted tree
 RUN printf '#!/bin/sh\ncd /home/user/contiki-ng/tools/cooja && exec ant run\n' > /usr/local/bin/cooja \
     && chmod +x /usr/local/bin/cooja
 
